@@ -51,7 +51,7 @@ const INTRO="레이브랩(RAIB Lab)은 빅데이터와 인공지능을 활용하
 const NEWS_KINDS=["학술대회 발표","논문 게재","수상","학위","출간","기타"];
 const COMM_KINDS=["연구실 모임","졸업 축하","친목행사","교류 활동"];
 const FORMS={
-  pub:{board:"research",name:"논문",fixed:{kind:"학술지 논문"},fields:[["title","논문 제목","text",null,true],["authors","저자 (쉼표로 구분, 예: 홍길동, 전해정)","text"],["venue","학술지","text"],["year","연도","number"],["link","DOI 또는 논문 링크","text"]]},
+  pub:{board:"research",name:"논문",fixed:{kind:"학술지 논문"},fields:[["title","논문 제목","text",null,true],["authors","저자 (쉼표로 구분, 예: 홍길동, 전해정)","text"],["venue","학술지","text"],["ym","게재 연월 (예: 2026.11)","text"],["link","DOI 또는 논문 링크","text"]]},
   proj:{board:"research",name:"연구과제",fixed:{kind:"공동연구과제"},fields:[["title","연구 제목","text",null,true],["status","진행 상태","select",["진행 중","완료"]],["period","수행 기간 (예: 2025.03 – 2026.02)","text"],["year","시작 연도","number"],["venue","발주·지원기관 (예: 한국연구재단)","text"],["authors","참여 연구자 (쉼표로 구분, 예: 전해정, 홍길동)","text"],["body","간단한 설명 (무엇을 연구했는지 2~3문장)","textarea"]]},
   news:{board:"news",name:"소식",photo:true,fields:[["kind","구분","select",NEWS_KINDS],["title","제목","text",null,true],["date","날짜","date"],["body","짧은 설명 (한두 문장)","textarea"],["link","관련 링크 (선택)","url"]]},
   golf:{board:"golf",name:"골프회 사진",photo:true,fields:[["title","제목","text",null,true],["date","날짜","date"],["body","짧은 설명 (한 문장)","textarea"]]},
@@ -140,6 +140,9 @@ function pageHead(en,ko,desc,btns){return `<div class="ph"><div><h1>${en}</h1></
 const adminBtn=(id,label)=>S.canEdit?`<button class="btn sm ghost" id="${id}">${label}</button>`:"";
 /* 지금 보이는 화면 안의 단추에만 연결 (숨긴 화면에 같은 id가 남아 있어도 헷갈리지 않게) */
 function bind(id,fn){const v=document.getElementById("v-"+current);const el=(v&&v.querySelector("#"+id))||document.getElementById(id);el&&(el.onclick=fn)}
+/* 논문 게재 연월: date(YYYY-MM-DD)의 연·월 → "2026.11" */
+function pubYM(p){const m=String(p.date||"").match(/^(\d{4})-(\d{2})/);if(m&&(!p.year||+m[1]===+p.year))return m[1]+"."+m[2];return p.year?String(p.year):""}
+function parseYM(s){const m=String(s||"").match(/^\s*(\d{4})(?:\D+(\d{1,2}))?/);if(!m)return null;const mo=Math.min(12,Math.max(1,+(m[2]||1)));return{year:+m[1],date:m[1]+"-"+String(mo).padStart(2,"0")+"-01"}}
 function excerpt(s,n){s=String(s||"").replace(/\s+/g," ").trim();return s.length>n?s.slice(0,n).trim()+"…":s}
 
 /* 논문: 지도교수(전해정)가 저자로 참여한 학술지 논문만 */
@@ -163,7 +166,7 @@ function pubLink(p){const l=String(p.link||"").trim();if(!l)return"";
   const d=l.match(/doi\.org\/(10\.\d{4,9}\/\S+)$/i);
   return `<a href="${esc(l)}" target="_blank" rel="noopener">${d?"DOI "+esc(d[1]):lab}</a>`}
 function pubItem(p){
-  return `<li class="pub"><div class="pub-t" title="${esc(p.title)}">${NTAG(p,"publications")}${esc(p.title)}</div><div class="pub-a">${esc(p.authors)}</div><div class="pub-v">${p.venue?`<span class="venue">${esc(p.venue)}</span>`:""}${p.year?`<span>${esc(p.year)}</span>`:""}${pubLink(p)?`<span>${pubLink(p)}</span>`:""}${S.canEdit?`<button class="lnk" data-edit="${p.id}">수정</button>`:""}</div></li>`}
+  return `<li class="pub"><div class="pub-t" title="${esc(p.title)}">${NTAG(p,"publications")}${esc(p.title)}</div><div class="pub-a">${esc(p.authors)}</div><div class="pub-v">${p.venue?`<span class="venue">${esc(p.venue)}</span>`:""}${pubYM(p)?`<span>${esc(pubYM(p))}</span>`:""}${pubLink(p)?`<span>${pubLink(p)}</span>`:""}${S.canEdit?`<button class="lnk" data-edit="${p.id}">수정</button>`:""}</div></li>`}
 
 /* 소식·사진 카드 */
 function card(p){const ph=p.photos[0];
@@ -312,7 +315,7 @@ function renderAlumni(){
 /* Publications */
 function renderPubs(){
   const el=$("#v-publications");const q=S.q.trim().toLowerCase();
-  const all=pubs();const list=all.filter(p=>!q||[p.title,p.authors,p.venue,p.year].join(" ").toLowerCase().includes(q));
+  const all=pubs();const list=all.filter(p=>!q||[p.title,p.authors,p.venue,p.year,pubYM(p)].join(" ").toLowerCase().includes(q));
   const years={};list.forEach(p=>{const y=p.year||"연도 미기재";(years[y]=years[y]||[]).push(p)});
   const inner=!S.loaded?loading():!list.length?`<p class="empty">${q?"검색 결과가 없습니다.":"등록된 논문이 없습니다."}</p>`
     :Object.keys(years).sort((a,c)=>(Number(c)||0)-(Number(a)||0)).map(y=>`<section class="yr"><h3>${esc(y)}</h3><ol class="pubs">${years[y].map(pubItem).join("")}</ol></section>`).join("");
@@ -555,6 +558,7 @@ function field([k,label,type,opts,req],val){
 }
 function editPost(fk,p){
   const cfg=FORMS[fk];p=p||{};const mem=myMember();
+  if(fk==="pub"){const d=new Date();p=Object.assign({},p,{ym:p.id?pubYM(p):d.getFullYear()+"."+String(d.getMonth()+1).padStart(2,"0")})}
   const defaults={date:today(),year:new Date().getFullYear(),status:"진행 중"};
   const v=k=>(p[k]!==undefined&&p[k]!=="")?p[k]:(defaults[k]??"");
   const m=modal(`<h2>${cfg.name} ${p.id?"수정":"올리기"}</h2><form class="form" id="pf">
@@ -591,7 +595,9 @@ function editPost(fk,p){
           const up=await uploadPhoto(it.file);URL.revokeObjectURL(it.url);it.url=up.url;it.path=up.path;delete it.file}
         row.photos=items.map(x=>({url:x.url,path:x.path||""}))}
       Object.assign(row,cfg.fixed||{});
-      if(fk==="pub"&&!p.id)row.date=row.year?row.year+"-01-01":null;
+      if(fk==="pub"){const ym=parseYM(row.ym);delete row.ym;
+        if(!ym&&String(fd.get("ym")||"").trim()){$("#perr").textContent="게재 연월을 2026.11 처럼 적어 주세요.";btn.disabled=false;return}
+        row.year=ym?ym.year:null;row.date=ym?ym.date:null}
       const cols=["period","status","posts_board_check"];
       if(p.id){row.updated_at=new Date().toISOString();await save(r=>sb.from("posts").update(r).eq("id",p.id),row,cols);toast("저장했습니다")}
       else{row.board=cfg.board;row.author_id=S.myId;row.author_name=(mem&&mem.name)||null;await save(r=>sb.from("posts").insert(r),row,cols);toast("등록했습니다")}
