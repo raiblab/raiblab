@@ -154,7 +154,7 @@ function enrich(p){const x=kriOf(p.title);if(!x)return p;const q=Object.assign({
   if(x.authors&&(!String(q.authors).trim()||String(q.authors).replace(/\s/g,"")==="전해정"))q.authors=x.authors;
   if(!String(q.link).trim()&&x.link)q.link=x.link;if(!q.venue&&x.venue)q.venue=x.venue;if(!q.year&&x.year)q.year=x.year;return q}
 function pubs(){return S.posts.filter(p=>p.board==="research"&&(p.kind==="학술지 논문"||!p.kind)&&PROF_RX.test(p.authors)).map(enrich)
-  .sort((a,c)=>(Number(c.year)||0)-(Number(a.year)||0)||String(c.date||"").localeCompare(String(a.date||""))||String(a.title).localeCompare(String(c.title),"ko"))}
+  .sort((a,c)=>(Number(c.year)||0)-(Number(a.year)||0)||String(c.date||"").localeCompare(String(a.date||""))||String(c.createdAt||"").localeCompare(String(a.createdAt||"")))}
 function pubLink(p){const l=String(p.link||"").trim();if(!l)return"";
   const doi=l.match(/^(?:https?:\/\/(?:dx\.)?doi\.org\/|doi:\s*)?(10\.\d{4,9}\/\S+)$/i);
   if(doi)return `<a href="https://doi.org/${esc(doi[1])}" target="_blank" rel="noopener">DOI ${esc(doi[1])}</a>`;
@@ -315,7 +315,7 @@ function renderPubs(){
   const all=pubs();const list=all.filter(p=>!q||[p.title,p.authors,p.venue,p.year].join(" ").toLowerCase().includes(q));
   const years={};list.forEach(p=>{const y=p.year||"연도 미기재";(years[y]=years[y]||[]).push(p)});
   const inner=!S.loaded?loading():!list.length?`<p class="empty">${q?"검색 결과가 없습니다.":"등록된 논문이 없습니다."}</p>`
-    :Object.keys(years).sort((a,c)=>String(c).localeCompare(String(a))).map(y=>`<section class="yr"><h3>${esc(y)}</h3><ol class="pubs">${years[y].map(pubItem).join("")}</ol></section>`).join("");
+    :Object.keys(years).sort((a,c)=>(Number(c)||0)-(Number(a)||0)).map(y=>`<section class="yr"><h3>${esc(y)}</h3><ol class="pubs">${years[y].map(pubItem).join("")}</ol></section>`).join("");
   const keep=document.activeElement&&document.activeElement.id==="q-pub";
   el.innerHTML=pageHead("Publications","논문","지도교수 전해정 교수가 단독 또는 공동저자로 참여한 학술지 논문입니다."+(S.loaded?` (${all.length}편)`:""),`<input class="search" id="q-pub" type="search" placeholder="제목·저자·학술지 검색" value="${esc(S.q)}">${adminBtn("w-pub","논문 추가")}`)+inner;
   const qi=$("#q-pub");qi.oninput=()=>{S.q=qi.value;renderPubs()};if(keep){qi.focus();qi.setSelectionRange(qi.value.length,qi.value.length)}
